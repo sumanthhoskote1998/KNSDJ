@@ -34,9 +34,22 @@ pipeline {
             }
         }
 
+        // 🔹 Updated Build Stage for Maven
         stage('Build') {
             steps {
-                sh 'npm install'
+                echo "Starting Maven build..."
+                sh '''
+                # Clean and build with Maven
+                mvn clean install -DskipTests=false
+
+                # Verify build success
+                if [ ! -f "target/*.jar" ]; then
+                    echo "❌ Build failed: no JAR file found in target directory!"
+                    exit 1
+                fi
+
+                echo "✅ Maven build completed successfully."
+                '''
             }
         }
 
@@ -44,7 +57,8 @@ pipeline {
             steps {
                 sh '''
                 mkdir -p dist
-                zip -r dist/${APP_NAME}.zip . -x "node_modules/*" "*.git*" "dist/*"
+                cp target/*.jar dist/${APP_NAME}.jar
+                zip -r dist/${APP_NAME}.zip dist/${APP_NAME}.jar
                 '''
             }
         }
@@ -68,9 +82,9 @@ pipeline {
 
         stage('Docker Build & Push to ECR') {
             steps {
-                withCredentials([[
-                    $class: 'AmazonWebServicesCredentialsBinding',
-                    credentialsId: "${AWS_CREDENTIALS_ID}"
+                withCredentials([[ 
+                    $class: 'AmazonWebServicesCredentialsBinding', 
+                    credentialsId: "${AWS_CREDENTIALS_ID}" 
                 ]]) {
                     sh """
                     aws ecr get-login-password --region ${AWS_REGION} | \
